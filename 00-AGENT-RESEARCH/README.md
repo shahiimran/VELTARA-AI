@@ -219,7 +219,49 @@ working on the real phone). No phase is "done" from a desktop check.
 - Deploy once: collect fixes, fix together, deploy once.
 - Keep old UIs when a UI is fully changed.
 
-## 7. Sources
+## 7. New ideas — on-screen companion (added 2026-12-29 evening, from Louris)
+
+These came from Louris on the voice call. They belong mostly to Phase 4
+(Voice + Vision) and Phase 2 (Agent), but they are listed together here
+because they make VELTARA feel alive on the screen.
+
+1. **Talking avatar on screen (Emma).** A floating overlay avatar that
+   talks with him while he uses the phone — live speech, lip-sync from
+   the voice, one Emma photo (face never changes). The avatar is the
+   face of VELTARA; the rest of the screen stays his.
+2. **Proactive suggestions.** VELTARA speaks up on its own when it has
+   something useful: a reply draft for an unanswered message, a
+   reminder before class, a better price for something he is looking
+   at, a video like the one he just watched. It suggests — it never
+   acts on money, promises or personal info without his yes.
+3. **Screen understanding (vision).** Whatever is on the screen,
+   VELTARA understands it: summarise a long page in Bengali, explain a
+   photo, read a chat and draft a reply in his style, translate
+   anything on screen, spot a scam link or fake offer and warn him.
+4. **See-and-do with the camera.** He shows the camera something — a
+   bill, a book page, a product, a notice — and VELTARA reads it: add
+   the bill as an expense, explain the page, search the product's
+   price, translate the notice.
+5. **Talk while it works.** VELTARA narrates what it is doing in short
+   Bengali ("এই ফাইলটা খুঁজছি… পেয়ে গেছি") and asks when it is unsure,
+   instead of working silently.
+6. **Context reminders.** Location and time reminders: remind him to
+   buy something when he is at the bazaar, class reminder, birthday
+   reminder, "এই মেসেজের উত্তর দেওয়া বাকি" nudge.
+7. **Companion mode.** Casual chat — jokes, stories, morning
+   motivation, English practice — in his style, short and natural.
+8. **Auto-summary.** After a long video or article, a short Bengali
+   summary on request.
+9. **Safety watch on screen.** Warns about scam links, fake giveaways
+   and suspicious messages before he taps or replies.
+10. **Hands-free social.** Reads notifications aloud, drafts replies in
+    his style, sends only after his yes. Never auto-sends.
+
+Rules for all of these: the avatar and the suggestions can be turned
+off any time; suggestions never send anything or spend anything by
+themselves; vision only looks when he asks, or when he turns it on.
+
+## 8. Sources
 
 - GitHub API searches, 2026-12-29: `android ai assistant`,
   `android autonomous agent`, `android voice assistant LLM`,
