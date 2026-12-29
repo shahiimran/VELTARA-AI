@@ -382,7 +382,27 @@ Rose, Notifier, About.
 10. **Family location (only with permission).** Share location with
     family only when he turns it on — off by default.
 
-## 12. Sources
+## 12. More ideas — fun, travel and Coding Studio extras (added 2026-12-29 evening, from Louris)
+
+1. **Entertainment.** Music by mood, movie/drama recommendations in
+   Bengali, bedtime stories.
+2. **Quick games.** Small games inside the app for study breaks.
+3. **Travel helper.** Bus routes, rickshaw fare idea, nearby places,
+   packing list for trips.
+4. **Bangla calendar and festivals.** Bangla dates, festival
+   countdowns, holiday reminders.
+5. **Coding Studio extras.** GitHub sync, one-tap deploy to Vercel,
+   shareable live preview link, code templates.
+6. **Accessibility.** Big text mode, high contrast, read anything on
+   screen aloud.
+7. **Shared family list.** A shopping list the family can share, and
+   group reminders.
+8. **Health tracking.** Steps, sleep hours, medicine reminders.
+9. **Savings goal.** "এই জিনিসটা কিনতে এত টাকা জমাও" — progress shown
+   by voice.
+10. **Local news brief.** Bangladesh news in short Bengali, once a day.
+
+## 13. Sources
 
 - GitHub API searches, 2026-12-29: `android ai assistant`,
   `android autonomous agent`, `android voice assistant LLM`,
