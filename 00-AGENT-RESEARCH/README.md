@@ -292,7 +292,74 @@ belong mostly to Phase 2 (Agent) and Phase 5 (Memory).
 10. **Lock-screen widget + morning brief.** Quick chat and the morning
     brief without fully unlocking the phone.
 
-## 9. Sources
+## 9. Background work — what runs while the app is closed (added 2026-12-29 evening, from Louris)
+
+VELTARA keeps working even when the app is closed. Nothing here sends
+a message or spends money by itself.
+
+1. **Wake-word listening** ("Hey Veltara") while closed — offline,
+   low battery use.
+2. **Scheduled tasks and routines on time** — morning brief, reminders,
+   alarms, class reminders.
+3. **Background backup** — memory, tasks and settings to the private
+   GitHub repo, plus local export.
+4. **Long-running tasks with a stop word** ("tham" / stop) — 120-minute
+   hard stop, stops at 15% battery. It cannot run 24 hours non-stop;
+   battery and the system will stop it first.
+5. **Notification watch** — sees replies, tells him what was said,
+   answers only with his exact pre-approved rule text.
+6. **Auto-memory** — saves facts and preferences by itself in the
+   background; visible on the Memory screen.
+7. **Overnight prep** — the morning brief and daily summary are
+   prepared before he wakes up.
+8. **Important-message watch** — if family or an important person
+   messages, VELTARA tells him first.
+9. **Quiet sync** — offline model and lessons download once, updates
+   in the background.
+10. **Battery rules** — background work pauses when the battery is
+    low; needs the battery-optimisation exemption once.
+
+## 10. All 101 Rose features — master list (added 2026-12-29 evening)
+
+Every feature from the Rose v1 prepared work
+(`Rose-101-features.zip`, on Drive), grouped. These are the full
+feature pool VELTARA can draw from — Phase 1 starts with only a few
+of them (see §4). Three are partial: Voice ID (v2), job-alert feed
+(no jobs API), app lock (no Android API).
+
+**Core and identity (15):** Identity, Lessons, Voice, Voice tuning,
+Voice ID*, Avatar (Emma), Widget, Widget tap, Google login, Secure
+token, Guard, Background work, Offline mode, Theme, Style.
+
+**Chat and calls (12):** Chat opener (all social apps), Chat watch,
+Auto-reply, Scheduled message, Note to WhatsApp, WhatsApp status,
+Email, Facebook post, Chat translate, Voice call, Call summary, Call
+recording (system dialer button only).
+
+**Tasks, reminders and routines (20):** To-do, Tasks screen,
+Scheduler, Alarm routine, Loop task, Deadline, Countdown, Class
+reminder, Birthday, Birthday wish, Location reminder, Geofence,
+Habits, Focus mode, Daily summary, News brief, Motivation, Sleep
+reminder, Backup reminder, Calendar.
+
+**Voice, media and YouTube (16):** Voice note, Voice memo search,
+Dictation, Voice task parser, Music control, Video cut, Screen
+record, Screenshot, Sleep sounds, YouTube, YouTube voice search, Live
+translate, Photo editor, Photos, Media folders, Story teller.
+
+**Knowledge and tools (23):** Study helper, CV writer, Dictionary,
+Translate, Calculator, Currency converter, Weather, Live score,
+Parcel tracker, Recipe helper, Travel helper, Shopping list, QR
+scanner, PDF reader, PDF voice notes, File search, Duplicate finder,
+Storage cleaner, Data usage report, App usage report, Battery saver,
+Smart home, Expense tracking.
+
+**Memory, safety and fun (15):** Conversation memory, Memory export,
+GitHub backup, Diary, Quick note, Joke teller, English practice, Job
+alert*, Payment (bKash/Nagad), SOS, SOS blink, App lock*, Share to
+Rose, Notifier, About.
+
+## 11. Sources
 
 - GitHub API searches, 2026-12-29: `android ai assistant`,
   `android autonomous agent`, `android voice assistant LLM`,
