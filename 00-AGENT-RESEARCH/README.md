@@ -261,7 +261,38 @@ Rules for all of these: the avatar and the suggestions can be turned
 off any time; suggestions never send anything or spend anything by
 themselves; vision only looks when he asks, or when he turns it on.
 
-## 8. Sources
+## 8. More ideas — everyday life (added 2026-12-29 evening, from Louris)
+
+Second batch of new ideas, for daily student life in Bangladesh. These
+belong mostly to Phase 2 (Agent) and Phase 5 (Memory).
+
+1. **Study helper (HSC).** Quiz him, explain chapters in simple
+   Bengali, make notes from a photo of a book page, past-paper
+   questions, study timetable with break reminders.
+2. **Study-abroad tracker.** NID, passport and scholarship deadlines
+   with a document checklist — e.g. Stipendium Hungaricum, 1 Feb 2027.
+   Warns a week before every deadline, never after.
+3. **Earning helper.** Reselling stock, profit per item, customer
+   messages, Steadfast/Pathao order tracking — all by voice.
+4. **Video helper (Stability).** Video ideas, Bengali scripts, titles,
+   upload reminders for the 08:00 / 14:00 / 22:00 slots, short channel
+   summary (views, subscribers).
+5. **Money tracker by voice.** "৫০০ টাকা খরচ করলাম" — logs bKash/Nagad
+   spending, monthly report, budget alert before overspending.
+6. **Daily summary at night.** What got done today, what is left,
+   tomorrow's plan — one short Bengali brief.
+7. **Emergency SOS by voice.** One command sends his location + a
+   message to family. Works even when he cannot type.
+8. **Offline mode.** Chat, lessons, tasks and notes work without
+   internet (on-device model). Online is only needed for research,
+   YouTube and sending.
+9. **Namaz + weather.** Prayer times and weather alerts for Bangladesh,
+   in Bengali, with a gentle reminder — never a loud alarm he did
+   not ask for.
+10. **Lock-screen widget + morning brief.** Quick chat and the morning
+    brief without fully unlocking the phone.
+
+## 9. Sources
 
 - GitHub API searches, 2026-12-29: `android ai assistant`,
   `android autonomous agent`, `android voice assistant LLM`,
