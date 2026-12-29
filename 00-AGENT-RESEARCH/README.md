@@ -359,7 +359,30 @@ GitHub backup, Diary, Quick note, Joke teller, English practice, Job
 alert*, Payment (bKash/Nagad), SOS, SOS blink, App lock*, Share to
 Rose, Notifier, About.
 
-## 11. Sources
+## 11. More ideas — security, learning and extras (added 2026-12-29 evening, from Louris)
+
+1. **Privacy vault.** A PIN/fingerprint-locked folder inside VELTARA
+   for photos, files and notes.
+2. **Scam guard.** Warns about scam calls, fake bKash messages and
+   phishing links before he taps or replies.
+3. **Permission guard.** When any app asks for a risky permission,
+   VELTARA explains in Bengali what it really means.
+4. **Daily learning.** One English word and one Python lesson a day,
+   with a small quiz at night.
+5. **Code runner.** Run small Python code inside the app; errors
+   explained in simple Bengali.
+6. **Festival greetings.** Eid, Pohela Boishakh and birthday wish
+   drafts in his own style.
+7. **Health nudges.** Water reminder, eye-break every 30 minutes of
+   study, sleep time reminder.
+8. **Price watch.** Price comparison across shops (e.g. Daraz) and a
+   price-drop alert for his wishlist.
+9. **Voice-only / driving mode.** Big buttons, everything by voice
+   when his hands are busy.
+10. **Family location (only with permission).** Share location with
+    family only when he turns it on — off by default.
+
+## 12. Sources
 
 - GitHub API searches, 2026-12-29: `android ai assistant`,
   `android autonomous agent`, `android voice assistant LLM`,
