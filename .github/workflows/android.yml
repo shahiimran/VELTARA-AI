@@ -37,7 +37,8 @@ jobs:
           echo "::notice title=Build verified::core unit tests passed: ${total}; APK $(stat -c %s $apk) bytes; sha256 $(sha256sum $apk | cut -d' ' -f1)"
       - name: Report errors
         if: failure()
-        run: bash ci/annotate.sh error "Build failed" build.log '^e: |FAILED|went wrong|Error:'
+        run: |
+          bash ci/annotate.sh error "Build failed" build.log '^e: |FAILED|went wrong|Error:'
       - uses: actions/upload-artifact@v4
         if: success()
         with:
@@ -75,11 +76,13 @@ jobs:
       - name: Report result
         if: success()
         working-directory: android
-        run: bash ci/annotate.sh notice "Emulator test passed" instrument.log '^OK \('
+        run: |
+          bash ci/annotate.sh notice "Emulator test passed" instrument.log '^OK \('
       - name: Report errors
         if: failure()
         working-directory: android
-        run: bash ci/annotate.sh error "Emulator test failed" instrument.log 'Exception|Error|FAILURES|Tests run'
+        run: |
+          bash ci/annotate.sh error "Emulator test failed" instrument.log 'Exception|Error|FAILURES|Tests run'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
