@@ -1,0 +1,88 @@
+package com.veltara.app.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.veltara.app.AppViewModel
+
+private val implemented = listOf(
+    "Chat (streaming, Stop, retry, local history)", "Task Center (ধাপ, progress, pause/resume/cancel, checkpoint)",
+    "Project text ফাইল, import, export, ZIP", "Smart Fast / Balanced", "Push-to-talk ও app-এর ভিতরে voice navigation",
+    "Research browser (আপনি চালান) ও অনুমতি নিয়ে পেজ সারাংশ", "Encrypted API key",
+)
+private val future = listOf(
+    "নিজে থেকে কাজ করা AI agent", "AI দিয়ে browser চালানো", "Code Studio, diff, live preview, code চালানো",
+    "Screen vision", "Voice reply (TTS), memory", "SPIDER AI Brain adapter", "Background-এ কাজ",
+)
+
+@Composable
+fun SettingsScreen(model: AppViewModel) {
+    val settings = model.data.settings
+    var base by remember(settings.baseUrl) { mutableStateOf(settings.baseUrl) }
+    var fast by remember(settings.fastModel) { mutableStateOf(settings.fastModel) }
+    var balanced by remember(settings.balancedModel) { mutableStateOf(settings.balancedModel) }
+    var key by remember { mutableStateOf("") } // never saved into instance state
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("screen-SETTINGS"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Panel {
+            Heading("AI provider")
+            Muted("OpenAI-compatible /chat/completions API। আপনার message ও বাছাই করা পেজের লেখা এই server-এ যায়।")
+            OutlinedTextField(base, { base = it }, label = { Text("Base URL") }, placeholder = { Text("https://…/v1") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(fast, { fast = it }, label = { Text("Smart Fast model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(balanced, { balanced = it }, label = { Text("Balanced model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                key, { key = it },
+                label = { Text(if (model.keySaved) "API key save করা আছে — বদলাতে লিখুন" else "API key") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { model.saveProvider(base, fast, balanced, key); key = "" }) { Text("Save") }
+                OutlinedButton(enabled = !model.testingProvider, onClick = model::testProvider) {
+                    Text(if (model.testingProvider) "Testing…" else "Test")
+                }
+                if (model.keySaved) TextButton(onClick = model::removeKey) { Text("Key মুছুন") }
+            }
+        }
+        Panel {
+            Heading("Response mode")
+            ModeSelector(model)
+            Muted("Fast: ছোট উত্তর (সর্বোচ্চ 600 token)। Balanced: বিস্তারিত (2000 token)। গতি provider-এর উপর নির্ভর করে।")
+        }
+        Panel {
+            Heading("Voice ভাষা")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((tag, name) in listOf("bn-BD" to "বাংলা", "en-IN" to "Banglish / en-IN", "en-US" to "English")) {
+                    FilterChip(settings.voiceLocale == tag, { model.setSettings { it.copy(voiceLocale = tag) } }, { Text(name) })
+                }
+            }
+            Muted("কোন ভাষা কাজ করবে তা ফোনের recognizer-এর উপর নির্ভর করে।")
+        }
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Animation", Modifier.weight(1f))
+                Switch(settings.animations, { on -> model.setSettings { it.copy(animations = on) } })
+            }
+        }
+        Panel {
+            Heading("এখন যা আছে")
+            implemented.forEach { Text("✓ $it") }
+            Heading("ভবিষ্যতে (এখনো নেই)")
+            future.forEach { Muted("○ $it") }
+        }
+        Muted("Version 0.1.0-dev")
+    }
+}
