@@ -16,10 +16,10 @@ import com.veltara.app.AppViewModel
 private val implemented = listOf(
     "Chat (streaming, Stop, retry, local history)", "Task Center (ধাপ, progress, pause/resume/cancel, checkpoint)",
     "Project text ফাইল, import, export, ZIP", "Smart Fast / Balanced", "Push-to-talk ও app-এর ভিতরে voice navigation",
-    "Research browser (আপনি চালান) ও অনুমতি নিয়ে পেজ সারাংশ", "Encrypted API key",
+    "Research browser (আপনি চালান) ও অনুমতি নিয়ে পেজ সারাংশ", "Encrypted API key", "Phone control ধাপ ১: voice দিয়ে app খোলা, tap, scroll, back, লেখা",
 )
 private val future = listOf(
-    "নিজে থেকে কাজ করা AI agent", "AI দিয়ে browser চালানো", "Code Studio, diff, live preview, code চালানো",
+    "নিজে থেকে কাজ করা AI agent", "এক command-এ কয়েক ধাপের phone control, কথা বলে উত্তর", "AI দিয়ে browser চালানো", "Code Studio, diff, live preview, code চালানো",
     "Screen vision", "Voice reply (TTS), memory", "SPIDER AI Brain adapter", "Background-এ কাজ",
 )
 
@@ -36,6 +36,7 @@ fun SettingsScreen(model: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        PhoneControlPanel()
         Panel {
             Heading("AI provider")
             Muted("OpenAI-compatible /chat/completions API। আপনার message ও বাছাই করা পেজের লেখা এই server-এ যায়।")
@@ -83,6 +84,6 @@ fun SettingsScreen(model: AppViewModel) {
             Heading("ভবিষ্যতে (এখনো নেই)")
             future.forEach { Muted("○ $it") }
         }
-        Muted("Version 0.1.0-dev")
+        Muted("Version 0.2.0-dev")
     }
 }

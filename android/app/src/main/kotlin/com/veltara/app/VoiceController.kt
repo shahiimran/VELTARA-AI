@@ -11,7 +11,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Push-to-talk over the recognizer installed on the phone. Call only from the main thread. */
-class VoiceController(private val context: Context, private val onResult: (String) -> Unit) {
+class VoiceController(
+    private val context: Context,
+    private val onChange: () -> Unit = {},
+    private val onResult: (String) -> Unit,
+) {
     var listening by mutableStateOf(false)
         private set
     var partial by mutableStateOf("")
@@ -28,6 +32,7 @@ class VoiceController(private val context: Context, private val onResult: (Strin
         partial = ""
         if (!available) {
             error = "এই ফোনে speech recognition service নেই। নিচে লিখে command দিন।"
+            onChange()
             return
         }
         val session = SpeechRecognizer.createSpeechRecognizer(context)
@@ -40,17 +45,26 @@ class VoiceController(private val context: Context, private val onResult: (Strin
                 if (!current()) return
                 val text = results.firstText()
                 release()
-                if (text.isBlank()) error = "কিছু শোনা যায়নি" else onResult(text)
+                if (text.isBlank()) {
+                    error = "কিছু শোনা যায়নি"
+                    onChange()
+                } else {
+                    onChange()
+                    onResult(text)
+                }
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
-                if (current()) partial = partialResults.firstText()
+                if (!current()) return
+                partial = partialResults.firstText()
+                onChange()
             }
 
             override fun onError(code: Int) {
                 if (!current()) return
                 release()
                 error = describe(code)
+                onChange()
             }
 
             override fun onReadyForSpeech(params: Bundle?) = Unit
@@ -61,6 +75,7 @@ class VoiceController(private val context: Context, private val onResult: (Strin
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
         listening = true
+        onChange()
         session.startListening(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -79,6 +94,7 @@ class VoiceController(private val context: Context, private val onResult: (Strin
         recognizer?.cancel()
         release()
         partial = ""
+        onChange()
     }
 
     private fun release() {

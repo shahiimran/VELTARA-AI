@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">VELTARA</string>
+    <string name="control_label">VELTARA Phone control</string>
+    <string name="control_description">আপনি voice command দিলে VELTARA screen-এর লেখা পড়ে এবং আপনার হয়ে tap, scroll, type, back করতে ও app খুলতে পারে। Screen-এর তথ্য save বা কোথাও পাঠানো হয় না। টাকার app, password ও OTP-র screen-এ কাজ করে না। ভাসমান button থেকে যেকোনো সময় বন্ধ করা যায়।</string>
 </resources>

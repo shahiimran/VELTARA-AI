@@ -1,0 +1,146 @@
+package com.veltara.core
+
+/** One user-requested action on the phone. Each voice command maps to at most one of these. */
+sealed interface PhoneCommand {
+    data class OpenApp(val name: String) : PhoneCommand
+    data class Tap(val label: String) : PhoneCommand
+    data class Type(val text: String) : PhoneCommand
+    data class Scroll(val down: Boolean) : PhoneCommand
+    data object Back : PhoneCommand
+    data object Home : PhoneCommand
+    data object Recents : PhoneCommand
+    data object Stop : PhoneCommand
+}
+
+private fun words(text: String) =
+    text.lowercase().split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).filter { it.isNotEmpty() }
+
+/** Fixed Bangla / Banglish / English grammar. Anything unclear returns null and nothing happens. */
+object PhoneCommandParser {
+    private val fixed: List<Pair<PhoneCommand, List<String>>> = listOf(
+        PhoneCommand.Stop to listOf("stop", "থামো", "থামাও", "থাম", "thamo", "বাতিল", "cancel"),
+        PhoneCommand.Back to listOf(
+            "back", "go back", "পিছনে যাও", "পেছনে যাও", "পিছনে", "ফিরে যাও", "ব্যাক", "ব্যাক করো",
+            "pichone jao", "pechone jao", "fire jao", "back koro",
+        ),
+        PhoneCommand.Home to listOf("home", "go home", "go to home", "হোম", "হোমে যাও", "হোম এ যাও", "home e jao", "home jao"),
+        PhoneCommand.Recents to listOf("recent apps", "recents", "সাম্প্রতিক app", "রিসেন্ট অ্যাপ", "recent app dekhao"),
+        PhoneCommand.Scroll(true) to listOf(
+            "scroll down", "down", "নিচে যাও", "নিচে নামো", "নিচে স্ক্রল করো", "স্ক্রল ডাউন", "নিচে",
+            "niche jao", "niche scroll koro", "niche namo",
+        ),
+        PhoneCommand.Scroll(false) to listOf(
+            "scroll up", "up", "উপরে যাও", "ওপরে যাও", "উপরে স্ক্রল করো", "স্ক্রল আপ", "উপরে",
+            "upore jao", "opore jao", "upore scroll koro",
+        ),
+    )
+
+    // Verb before the object (English) and after it (Bangla, Banglish).
+    private val openBefore = listOf("open", "launch", "start")
+    private val openAfter = listOf("open koro", "on koro", "চালু করো", "চালু কর", "ওপেন করো", "ওপেন", "খোলো", "খুলো", "খুলুন", "খোল", "kholo", "khulo", "chalu koro")
+    private val tapBefore = listOf("tap on", "tap", "click on", "click", "press")
+    private val tapAfter = listOf(
+        "তে ক্লিক করো", "এ ক্লিক করো", "ে ক্লিক করো", "ক্লিক করো", "ক্লিক", "চাপ দাও", "চাপো", "টিপো", "ট্যাপ করো",
+        "e click koro", "te click koro", "click koro", "tap koro", "chapo", "chap dao", "tipo",
+    )
+    private val typeBefore = listOf("type", "write", "লেখো", "লিখো", "likho", "lekho")
+    private val typeAfter = listOf("লেখো", "লিখো", "টাইপ করো", "type koro", "likho", "lekho")
+
+    fun parse(transcript: String): PhoneCommand? {
+        val clean = transcript.trim().trimEnd('.', '।', '?', '!').trim()
+        val spoken = words(clean)
+        if (spoken.isEmpty()) return null
+        fixed.firstOrNull { (_, phrases) -> phrases.any { words(it) == spoken } }?.let { return it.first }
+
+        // Typed text keeps the user's own spelling and punctuation.
+        after(clean, typeBefore)?.let { return PhoneCommand.Type(it) }
+        before(clean, typeAfter)?.let { return PhoneCommand.Type(it) }
+        if (spoken.size > 8) return null
+        (after(clean, openBefore) ?: before(clean, openAfter))?.let { return PhoneCommand.OpenApp(it) }
+        (after(clean, tapBefore) ?: before(clean, tapAfter))?.let { return PhoneCommand.Tap(it) }
+        return null
+    }
+
+    private fun after(text: String, verbs: List<String>): String? = verbs.firstNotNullOfOrNull { verb ->
+        if (text.startsWith("$verb ", ignoreCase = true)) text.substring(verb.length + 1).trim().ifEmpty { null } else null
+    }
+
+    private fun before(text: String, verbs: List<String>): String? = verbs.firstNotNullOfOrNull { verb ->
+        if (text.endsWith(" $verb", ignoreCase = true)) text.dropLast(verb.length + 1).trim().ifEmpty { null } else null
+    }
+}
+
+/** Picks which on-screen label or app name the user meant. */
+object LabelMatcher {
+    // Recognizers return Bangla script for English names.
+    private val aliases = mapOf(
+        "ইউটিউব" to "youtube", "হোয়াটসঅ্যাপ" to "whatsapp", "ফেসবুক" to "facebook", "মেসেঞ্জার" to "messenger",
+        "ক্রোম" to "chrome", "ক্যামেরা" to "camera", "গ্যালারি" to "gallery", "সেটিংস" to "settings",
+        "টেলিগ্রাম" to "telegram", "টিকটক" to "tiktok", "ম্যাপ" to "maps", "ক্যালকুলেটর" to "calculator",
+        "ঘড়ি" to "clock", "প্লে স্টোর" to "play store", "জিমেইল" to "gmail", "ফোন" to "phone", "ভেলটারা" to "veltara",
+        "সার্চ" to "search", "সেন্ড" to "send", "পাঠান" to "send", "প্লে" to "play", "পজ" to "pause",
+        "নেক্সট" to "next", "লাইক" to "like", "সাবস্ক্রাইব" to "subscribe", "সেভ" to "save",
+    )
+
+    sealed interface Match {
+        data class Found(val index: Int) : Match
+        data object Ambiguous : Match
+        data object None : Match
+    }
+
+    /** Exact beats "starts with" beats "contains"; a weak match on different labels is refused. */
+    fun find(labels: List<String>, query: String): Match {
+        val asked = words(query).joinToString(" ")
+        if (asked.isEmpty()) return Match.None
+        val wanted = listOfNotNull(asked, aliases[asked])
+        val normal = labels.map { words(it).joinToString(" ") }
+        val scores = normal.map { label ->
+            wanted.maxOf { w ->
+                when {
+                    label == w -> 3
+                    w.length >= 2 && label.startsWith("$w ") -> 2
+                    w.length >= 3 && " $label ".contains(" $w") -> 1
+                    else -> 0
+                }
+            }
+        }
+        val best = scores.maxOrNull() ?: 0
+        if (best == 0) return Match.None
+        val hits = scores.indices.filter { scores[it] == best }
+        if (best < 3 && hits.map { normal[it] }.distinct().size > 1) return Match.Ambiguous
+        return Match.Found(hits.first())
+    }
+}
+
+data class ScreenItem(val text: String, val isPassword: Boolean = false)
+
+/** Limits on what a voice command may do, checked against the screen at the moment of acting. */
+object ScreenGuard {
+    private val moneyApps = listOf("bkash", "nagad", "com.dbbl", "upay", "bank", "wallet", "paypal", "nbu.paisa", "binance", "payoneer")
+    private val grantScreens = listOf("permissioncontroller", "packageinstaller")
+    private val secrets = Regex(
+        "(?<![\\p{L}])(otp|pin|cvv|password|passcode|one.time (password|code)|verification code|card number)(?![\\p{L}])|ওটিপি|পিন নম্বর|পিন দিন|পাসওয়ার্ড",
+        RegexOption.IGNORE_CASE,
+    )
+    private val consequential = Regex(
+        "(?<![\\p{L}])(send|delete|remove|pay|buy|purchase|order|call|post|share|publish|submit|confirm|uninstall|install|" +
+            "allow|reset|erase|format|log ?out|sign ?out|transfer|block|report)(?![\\p{L}])|" +
+            "পাঠা|মুছ|ডিলিট|কিনুন|অর্ডার|কল করুন|পোস্ট|শেয়ার|আনইনস্টল|ইনস্টল|অনুমতি|টাকা পাঠ|সেন্ড",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** A reason to refuse tap, type and scroll here, or null. Back, Home and opening apps stay possible. */
+    fun refusal(packageName: String, screen: List<ScreenItem>): String? {
+        val app = packageName.lowercase()
+        return when {
+            moneyApps.any { it in app } -> "টাকার app-এ voice control কাজ করে না"
+            grantScreens.any { it in app } -> "Permission বা install-এর screen নিজের হাতে করুন"
+            screen.any { it.isPassword } -> "Password field আছে, এই screen নিজের হাতে করুন"
+            screen.any { secrets.containsMatchIn(it.text) } -> "PIN, OTP বা password-এর screen নিজের হাতে করুন"
+            else -> null
+        }
+    }
+
+    /** True when pressing something with this label needs a visible yes from the user first. */
+    fun needsConfirmation(label: String): Boolean = consequential.containsMatchIn(label)
+}

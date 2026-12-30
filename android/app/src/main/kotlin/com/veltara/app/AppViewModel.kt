@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.veltara.app.control.ControlService
 import com.veltara.core.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +68,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var suggestJob: Job? = null
     private var pageJob: Job? = null
 
-    val voice = VoiceController(application, ::onTranscript)
+    val voice = VoiceController(application, onResult = ::onTranscript)
     var voiceTranscript by mutableStateOf("")
         private set
 
@@ -500,7 +501,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 notice = "${command.destination.name} খোলা হলো"
             }
             is VoiceCommand.ControlTask -> controlByVoice(command.action)
-            is VoiceCommand.Dictation -> Unit // shown in the voice panel for review
+            // Not a VELTARA screen: opening another app works when phone control is on.
+            // Anything else is shown in the voice panel for review.
+            is VoiceCommand.Dictation -> (PhoneCommandParser.parse(text) as? PhoneCommand.OpenApp)?.let { open ->
+                val service = ControlService.instance
+                notice = if (service == null) "অন্য app খুলতে Settings থেকে Phone control চালু করুন"
+                else service.run(open).message
+            }
         }
     }
 

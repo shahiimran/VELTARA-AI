@@ -1,4 +1,4 @@
-# VELTARA Android (0.1.0-dev)
+# VELTARA Android (0.2.0-dev)
 
 নেটিভ Kotlin + Jetpack Compose অ্যাপ। এটি **প্রথম development version**, release নয়।
 বর্তমান যাচাইয়ের ফল: [STATUS.md](STATUS.md)
@@ -15,6 +15,20 @@
 Settings → Base URL (`…/v1` পর্যন্ত), model-এর নাম, API key → Save → Test।
 OpenAI-compatible streaming `/chat/completions` যে server দেয়, সেটি লাগবে। কোনো key অ্যাপ বা repository-তে দেওয়া নেই।
 HTTP শুধু `127.0.0.1` / `localhost`-এ (যেমন Termux-এ চলা model server) চলে; বাকি সব HTTPS।
+
+## Phone control (ধাপ ১)
+Voice দিয়ে অন্য app খোলা, tap, scroll, back, home, recent apps ও লেখা। AI provider বা API key লাগে না।
+
+**চালু করা:**
+1. VELTARA-র উপরের mic button থেকে একবার microphone permission দিন।
+2. Android 13+ এ sideload করা app-এর জন্য: VELTARA → Settings → Phone control → **App info** → ⋮ → **Allow restricted settings** (option-টি সাধারণত একবার Accessibility চালু করার চেষ্টা করার পর দেখা যায়)।
+3. **Accessibility settings** → VELTARA Phone control → On।
+4. ভাসমান 🎤 চেপে বলুন। ■ = থামাও, ✕ = phone control পুরো বন্ধ।
+
+**Command:** `YouTube খোলো` · `Search এ ক্লিক করো` · `নিচে যাও` · `উপরে যাও` · `পিছনে যাও` · `হোমে যাও` · `লেখো আমি আসছি` · `থামো`
+
+**সীমা:** টাকার app, password/PIN/OTP-র screen ও permission/install dialog-এ কাজ করে না (নাম ও screen-এর লেখা দেখে চেনে, তাই সব ক্ষেত্রে ধরা পড়বে এমন নিশ্চয়তা নেই)। Send, delete, call, pay ধরনের লেখা থাকা button চাপার আগে হ্যাঁ/না জিজ্ঞেস করে; লেখা নেই এমন বা অচেনা শব্দের button এতে ধরা নাও পড়তে পারে।
+Banking বা bKash app ব্যবহারের সময় phone control বন্ধ রাখুন।
 
 ## Voice command উদাহরণ
 `Task Center খোলো` · `Open Code Studio` · `Browser workspace খোলো` · `এই কাজ pause করো` · `আমার project দেখাও` · `Home-এ ফিরে যাও`
@@ -37,3 +51,6 @@ Version: Gradle 8.11.1, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, min SD
 
 Future SPIDER Brain বা অন্য provider `ModelProvider` interface implement করে যোগ হবে।
 Coding, agent ও browser automation পরে আলাদা module হিসেবে আসবে।
+
+## পরিকল্পনা থেকে ভিন্নতা
+মূল নথিগুলো অন্য app নিয়ন্ত্রণ বাদ রেখেছিল। Repository-র মালিকের অনুরোধে (৩০ ডিসেম্বর ২০২৬) voice phone control যোগ করা হয়েছে, উপরের সীমাসহ।
