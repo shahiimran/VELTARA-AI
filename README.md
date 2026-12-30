@@ -4,6 +4,8 @@
 
 > Status: planning and design specification. This repository does not yet contain a working APK, trained model or production backend.
 
+**Android app (development build):** see [android/README.md](android/README.md) and [android/STATUS.md](android/STATUS.md).
+
 VELTARA is an original Android-first personal intelligence system designed to combine natural Bengali-first chat, voice, user-authorized vision, a safe task agent, project editing and live website previews. SPIDER AI Brain remains a separate optional integration, not a prerequisite for the first prototype.
 
 ## Start here
