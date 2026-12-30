@@ -28,5 +28,5 @@ VELTARA is an original Android-first personal intelligence system designed to co
 
 VELTARA হবে Android-এর জন্য Chat + Voice + Vision + Agent + Coding + Live Preview সমন্বিত নিজস্ব AI অ্যাপ। প্রথমে ছোট কার্যকর প্রোটোটাইপ, তারপর ধাপে ধাপে ৭০টি প্রস্তাবিত feature। আগে নিজের কাজের জায়গা ও অনুমতি নিরাপদ রাখা হবে; মডেল বা ব্যাকএন্ডের ক্ষমতা পরীক্ষা ছাড়া কোনো কাজ সফল বলা যাবে না।
 
-No API keys, private conversations, personal data or credentials belong in this repository. The documents and wireframes are original planning material. External projects mentioned are links for inspiration, not bundled code. The repository's private visibility should remain unchanged.
+No API keys, private conversations, personal data or credentials belong in this repository. The documents and wireframes are original planning material. External projects mentioned are links for inspiration, not bundled code. The repository is public since 29 Dec 2026, by the owner's decision — so never put API keys, private conversations, personal data or credentials in it.
 
