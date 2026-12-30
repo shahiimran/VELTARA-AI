@@ -146,8 +146,10 @@ fun BrowserScreen(model: AppViewModel) {
                         override fun onPageFinished(view: WebView, url: String) {
                             loading = false
                             title = view.title.orEmpty()
+                            // The blank page loaded by Stop must not lead back into the ended session.
+                            if (url == "about:blank") view.clearHistory()
+                            else model.log("Visited: ${Uri.parse(url).host}")
                             canGoBack = view.canGoBack()
-                            if (url != "about:blank") model.log("Visited: ${Uri.parse(url).host}")
                         }
 
                         override fun onReceivedError(view: WebView, request: WebResourceRequest, failure: WebResourceError) {

@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -111,7 +110,8 @@ private fun FileList(model: AppViewModel, project: Project) {
 @Composable
 private fun Editor(model: AppViewModel, project: Project, path: String) {
     val original = remember(project.id, path, model.filesVersion) { runCatching { model.files.read(project.id, path) } }
-    var text by rememberSaveable(project.id, path) { mutableStateOf(original.getOrDefault("")) }
+    // Not saved into the instance-state Bundle: a large file there would crash the app.
+    var text by remember(project.id, path) { mutableStateOf(original.getOrDefault("")) }
     var confirmDelete by remember { mutableStateOf(false) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) model.export(uri, project.id, path)
