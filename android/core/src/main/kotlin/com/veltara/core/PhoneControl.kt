@@ -206,7 +206,7 @@ private object RepeatParser {
 
 /** When a repeating routine must end. Checked before every step. */
 object RoutineGuard {
-    private val humanChecks = Regex("captcha|not a robot|verify (that )?you.{0,3}re human|রোবট নন", RegexOption.IGNORE_CASE)
+    val humanChecks = Regex("captcha|not a robot|verify (that )?you.{0,3}re human|রোবট নন", RegexOption.IGNORE_CASE)
 
     fun stopReason(
         elapsedMillis: Long,

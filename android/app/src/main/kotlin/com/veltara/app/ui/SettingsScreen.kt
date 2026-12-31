@@ -19,9 +19,10 @@ private val implemented = listOf(
     "Project text ফাইল, import, export, ZIP", "Smart Fast / Balanced", "Push-to-talk ও app-এর ভিতরে voice navigation",
     "Research browser (আপনি চালান) ও অনুমতি নিয়ে পেজ সারাংশ", "Encrypted API key", "Phone control ধাপ ১: voice দিয়ে app খোলা, tap, scroll, back, লেখা",
     "এক command-এ থামানো পর্যন্ত scroll (সময়সীমা সহ)", "Gemini ও ফোনের local server preset",
+    "AI agent: এক কথায় কয়েক ধাপের phone control (পরীক্ষামূলক)",
 )
 private val future = listOf(
-    "নিজে থেকে কাজ করা AI agent", "যেকোনো কাজের কয়েক ধাপের routine, কথা বলে উত্তর", "Built-in offline model ও Auto/Hybrid mode", "AI দিয়ে browser চালানো", "Code Studio, diff, live preview, code চালানো",
+    "Routine শেখানো ও save করা, কথা বলে উত্তর", "Built-in offline model ও Auto/Hybrid mode", "AI দিয়ে browser চালানো", "Code Studio, diff, live preview, code চালানো",
     "Screen vision", "Voice reply (TTS), memory", "SPIDER AI Brain adapter", "Background-এ কাজ",
 )
 
@@ -69,6 +70,15 @@ fun SettingsScreen(model: AppViewModel) {
             }
         }
         Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("AI agent (পরীক্ষামূলক)", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                Switch(settings.agentEnabled, { on -> model.setSettings { it.copy(agentEnabled = on) } }, Modifier.testTag("agent-switch"))
+            }
+            Muted("এক কথায় কয়েক ধাপের কাজ: ভাসমান mic-এ বলুন, যেমন \"YouTube খুলে lofi গান চালাও\"। Phone control ও AI provider লাগবে।")
+            Muted("চালু করলে সেই কাজের সময় screen-এর লেখা (নাম, message সহ যা দেখা যায়) আপনার AI provider-এ যায়। Gemini free tier-এ পাঠানো লেখা Google তাদের product উন্নত করতে ব্যবহার করে। ব্যক্তিগত screen-এ চালাবেন না।")
+            Muted("Send, delete, follow, setting বদলানো ইত্যাদির আগে হ্যাঁ/না চায়। AI ভুল করতে পারে, তাই চলার সময় screen দেখুন; থামাতে ■।")
+        }
+        Panel {
             Heading("Response mode")
             ModeSelector(model)
             Muted("Fast: ছোট উত্তর (সর্বোচ্চ 600 token)। Balanced: বিস্তারিত (2000 token)। গতি provider-এর উপর নির্ভর করে।")
@@ -94,6 +104,6 @@ fun SettingsScreen(model: AppViewModel) {
             Heading("ভবিষ্যতে (এখনো নেই)")
             future.forEach { Muted("○ $it") }
         }
-        Muted("Version 0.3.0-dev")
+        Muted("Version 0.4.0-dev")
     }
 }

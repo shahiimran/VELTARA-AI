@@ -515,6 +515,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Hands the heard or typed sentence to the AI agent that operates the phone. */
+    fun runAgent(goal: String) {
+        val service = ControlService.instance
+        notice = if (service == null) "আগে Settings থেকে Phone control চালু করুন" else service.startAgent(goal).message
+    }
+
     fun useTranscriptInChat() {
         chatDraft = listOf(chatDraft, voiceTranscript).filter { it.isNotBlank() }.joinToString(" ")
         voiceTranscript = ""

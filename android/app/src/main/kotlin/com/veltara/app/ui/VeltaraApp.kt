@@ -182,7 +182,12 @@ private fun VoiceSheet(model: AppViewModel, onClose: () -> Unit) {
                 Panel {
                     Muted("শোনা গেছে")
                     Text(shown)
-                    if (!voice.listening) Button(onClick = { model.useTranscriptInChat(); onClose() }) { Text("Chat box-এ নিন") }
+                    if (!voice.listening) {
+                        Button(onClick = { model.useTranscriptInChat(); onClose() }) { Text("Chat box-এ নিন") }
+                        if (model.data.settings.agentEnabled) {
+                            OutlinedButton(onClick = { model.runAgent(shown); onClose() }) { Text("Phone-এ করো (AI)") }
+                        }
+                    }
                 }
             }
             OutlinedTextField(

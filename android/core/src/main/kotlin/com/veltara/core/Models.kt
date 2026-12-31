@@ -24,6 +24,8 @@ data class Settings(
     val mode: ResponseMode = ResponseMode.BALANCED,
     val voiceLocale: String = "bn-BD",
     val animations: Boolean = true,
+    /** Consent to send on-screen text to the AI provider so it can plan phone actions. Off by default. */
+    val agentEnabled: Boolean = false,
 )
 
 data class AppData(

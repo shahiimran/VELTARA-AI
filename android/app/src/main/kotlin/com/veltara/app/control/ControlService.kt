@@ -6,6 +6,7 @@ import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Path
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -14,8 +15,10 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import com.veltara.app.SecretStore
 import com.veltara.app.VoiceController
 import com.veltara.core.*
+import kotlinx.coroutines.*
 import java.io.File
 
 /** What happened to one command. [message] is shown to the user as it is. */
@@ -56,6 +59,16 @@ class ControlService : AccessibilityService() {
     /** Completed swipes of the running routine, or null when nothing is repeating. */
     val routineScrolls: Int? get() = routine?.scrolls
 
+    private val scope = MainScope()
+    private var agentJob: Job? = null
+    private var agentAnswer: CompletableDeferred<Boolean>? = null
+
+    val agentRunning: Boolean get() = agentJob?.isActive == true
+
+    /** The sentence the last finished AI task ended with. */
+    var lastAgentMessage: String? = null
+        private set
+
     override fun onServiceConnected() {
         instance = this
         voice = VoiceController(this, onChange = ::showVoiceState, onResult = ::onSpeech)
@@ -74,6 +87,8 @@ class ControlService : AccessibilityService() {
 
     override fun onDestroy() {
         endRoutine()
+        endAgent()
+        scope.cancel()
         instance = null
         voice?.cancel()
         voice = null
@@ -97,7 +112,8 @@ class ControlService : AccessibilityService() {
         pending = null
         overlay?.hideConfirm()
         endRoutine()
-        v.start(savedLocale())
+        endAgent()
+        v.start(savedSettings().voiceLocale)
     }
 
     private fun showVoiceState() {
@@ -113,11 +129,15 @@ class ControlService : AccessibilityService() {
 
     private fun onSpeech(text: String) {
         val command = PhoneCommandParser.parse(text)
+        val agent = savedSettings().agentEnabled
         if (command == null) {
-            overlay?.say("\"$text\" — command বুঝিনি")
+            if (agent) report(text, startAgent(text)) else overlay?.say("\"$text\" — command বুঝিনি")
             return
         }
-        report(text, run(command))
+        val result = run(command)
+        // "open YouTube and play …" is not an app name: it is a task for the agent.
+        if (agent && command is PhoneCommand.OpenApp && result is ActionResult.Failed) report(text, startAgent(text))
+        else report(text, result)
     }
 
     private fun report(heard: String, result: ActionResult) {
@@ -128,11 +148,16 @@ class ControlService : AccessibilityService() {
         pending = null
         voice?.cancel()
         overlay?.hideConfirm()
+        endAgent()
         val scrolls = endRoutine()
         overlay?.say(if (scrolls == null) "থামানো হলো" else "থামানো হলো ($scrolls বার scroll হয়েছে)")
     }
 
     private fun confirmPending(yes: Boolean) {
+        agentAnswer?.let {
+            it.complete(yes)
+            return
+        }
         val (command, label) = pending ?: return
         pending = null
         overlay?.hideConfirm()
@@ -144,9 +169,9 @@ class ControlService : AccessibilityService() {
         report(label, tap(command, confirmedLabel = label))
     }
 
-    private fun savedLocale(): String = runCatching {
-        AppDataCodec.decode(File(filesDir, "veltara.json").readText()).settings.voiceLocale
-    }.getOrDefault("bn-BD")
+    private fun savedSettings(): Settings = runCatching {
+        AppDataCodec.decode(File(filesDir, "veltara.json").readText()).settings
+    }.getOrDefault(Settings())
 
     // ---- actions ----
 
@@ -154,7 +179,10 @@ class ControlService : AccessibilityService() {
         // A new command always ends a running routine and drops an unanswered confirmation.
         pending = null
         overlay?.hideConfirm()
-        if (command != PhoneCommand.Stop) endRoutine()
+        if (command != PhoneCommand.Stop) {
+            endRoutine()
+            endAgent()
+        }
         return when (command) {
             PhoneCommand.Back -> global(GLOBAL_ACTION_BACK, "পিছনে গেলাম")
             PhoneCommand.Home -> global(GLOBAL_ACTION_HOME, "Home-এ গেলাম")
@@ -361,6 +389,154 @@ class ControlService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    // ---- AI agent: the model picks each step, the rules in core decide what needs a yes ----
+
+    fun startAgent(goal: String): ActionResult {
+        endRoutine()
+        endAgent()
+        val settings = savedSettings()
+        if (!settings.agentEnabled) return ActionResult.Failed("আগে Settings-এ AI agent চালু করুন")
+        val base = settings.baseUrl
+        val model = settings.balancedModel.ifBlank { settings.fastModel }
+        if (base.isBlank() || model.isBlank()) return ActionResult.Failed("আগে Settings-এ AI provider save করুন")
+        lastAgentMessage = null
+        agentJob = scope.launch {
+            val message = try {
+                val key = SecretStore(this@ControlService).read(Endpoint.origin(base)).orEmpty()
+                Agent(OpenAiCompatibleProvider(base, key), model, PhoneDevice()).run(goal)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "থামলাম: ${e.message}"
+            }
+            lastAgentMessage = message
+            overlay?.say(message, millis = 12_000)
+        }
+        return ActionResult.Done("AI কাজ শুরু করছে… থামাতে ■")
+    }
+
+    private fun endAgent() {
+        agentJob?.cancel()
+        agentJob = null
+    }
+
+    private fun ActionResult.asOutcome() = Outcome(this is ActionResult.Done, message)
+
+    private inner class PhoneDevice : AgentDevice {
+        /** What the model was shown, so that a number it picks means exactly that element. */
+        private var shown: List<Pair<AgentElement, AccessibilityNodeInfo>> = emptyList()
+
+        override fun observe(): AgentScreen {
+            shown = emptyList()
+            val screen = readScreen() ?: return AgentScreen("unknown", emptyList())
+            val pkg = screen.root.packageName?.toString().orEmpty()
+            // Never operate VELTARA itself: its switches include the consent for this very agent.
+            if (pkg == packageName) return AgentScreen("VELTARA (open another app)", emptyList())
+            refusalFor(screen)?.let { return AgentScreen(pkg, emptyList(), refusal = it) }
+            shown = agentElements(screen)
+            val name = runCatching {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault(pkg)
+            return AgentScreen(name, shown.map { it.first })
+        }
+
+        override fun open(app: String) = openApp(app).asOutcome()
+
+        override fun tap(element: Int): Outcome {
+            val (seen, node) = shown.getOrNull(element) ?: return Outcome(false, "ওই item নেই")
+            val screen = readScreen() ?: return Outcome(false, "Screen পড়া যাচ্ছে না")
+            refusalFor(screen)?.let { return Outcome(false, it) }
+            // The screen may have changed while the model or the user was deciding.
+            if (!node.refresh() || !node.isVisibleToUser || describe(node) != seen) return Outcome(false, "Screen বদলে গেছে")
+            val what = seen.label.take(40)
+            return if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) Outcome(true, "\"$what\" চাপলাম")
+            else Outcome(false, "\"$what\" চাপা গেল না")
+        }
+
+        override fun type(text: String) = this@ControlService.type(text).asOutcome()
+
+        override fun enter() = guarded { screen ->
+            val field = screen.root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            when {
+                Build.VERSION.SDK_INT < 30 -> ActionResult.Failed("এই Android version-এ Enter চাপা যায় না")
+                field?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) == true ->
+                    ActionResult.Done("Enter চাপলাম")
+                else -> ActionResult.Failed("Enter চাপা গেল না")
+            }
+        }.asOutcome()
+
+        override fun scroll(down: Boolean) = guarded {
+            // Left of centre, so the status box on the right is never under the finger.
+            if (swipe(down, xFraction = 0.35f)) ActionResult.Done("Scroll করলাম") else ActionResult.Failed("Scroll করা গেল না")
+        }.asOutcome()
+
+        override fun back() = global(GLOBAL_ACTION_BACK, "পিছনে গেলাম").asOutcome()
+
+        override fun home() = global(GLOBAL_ACTION_HOME, "Home-এ গেলাম").asOutcome()
+
+        override suspend fun confirm(question: String): Boolean {
+            val answer = CompletableDeferred<Boolean>()
+            agentAnswer = answer
+            overlay?.say(question, keep = true)
+            overlay?.askConfirm()
+            return try {
+                answer.await()
+            } finally {
+                if (agentAnswer === answer) {
+                    agentAnswer = null
+                    overlay?.hideConfirm()
+                }
+            }
+        }
+
+        override fun report(status: String) {
+            overlay?.say(status, keep = true)
+        }
+    }
+
+    private fun refusalFor(screen: Screen): String? {
+        val items = itemsOn(screen)
+        return ScreenGuard.refusal(screen.root.packageName?.toString().orEmpty(), items)
+            ?: "মানুষ যাচাইয়ের (CAPTCHA) screen".takeIf { items.any { RoutineGuard.humanChecks.containsMatchIn(it.text) } }
+    }
+
+    /** How one node is presented to the model. A node inside a button stands for the whole button. */
+    private fun describe(node: AccessibilityNodeInfo): AgentElement {
+        if (node.isEditable) {
+            val hint = if (Build.VERSION.SDK_INT >= 26) node.hintText?.toString() else null
+            val label = (listOfNotNull(hint) + labelsOf(node)).distinct().joinToString(" ").ifBlank { "text field" }
+            return AgentElement(label.take(200), AgentElement.Kind.FIELD)
+        }
+        val toggle = checkableInside(node)
+        val state = toggle?.let { if (it.isChecked) " (on)" else " (off)" }.orEmpty()
+        val label = textInside(node).distinct().joinToString(" ").take(200) + state
+        val kind = when {
+            toggle != null -> AgentElement.Kind.SWITCH
+            node.isClickable -> AgentElement.Kind.BUTTON
+            else -> AgentElement.Kind.TEXT
+        }
+        return AgentElement(label, kind)
+    }
+
+    private fun checkableInside(node: AccessibilityNodeInfo, depth: Int = 0): AccessibilityNodeInfo? {
+        if (node.isCheckable) return node
+        if (depth >= 4) return null
+        return (0 until node.childCount).firstNotNullOfOrNull { i ->
+            node.getChild(i)?.let { checkableInside(it, depth + 1) }
+        }
+    }
+
+    private fun agentElements(screen: Screen): List<Pair<AgentElement, AccessibilityNodeInfo>> {
+        val targets = LinkedHashSet<AccessibilityNodeInfo>()
+        for (node in screen.nodes) {
+            if (!node.isVisibleToUser) continue
+            if (labelsOf(node).isEmpty() && !node.isEditable && !node.isCheckable) continue
+            targets += if (node.isEditable) node
+            else generateSequence(node) { it.parent }.firstOrNull { it.isClickable } ?: node
+        }
+        return targets.take(80).map { describe(it) to it }
     }
 
     private fun textInside(node: AccessibilityNodeInfo, depth: Int = 0): List<String> {

@@ -25,6 +25,7 @@ object AppDataCodec {
             obj(
                 "baseUrl" to it.baseUrl, "fastModel" to it.fastModel, "balancedModel" to it.balancedModel,
                 "mode" to it.mode, "voiceLocale" to it.voiceLocale, "animations" to it.animations,
+                "agentEnabled" to it.agentEnabled,
             )
         },
     ).toString()
@@ -70,6 +71,7 @@ object AppDataCodec {
                 mode = enumOr(settings.str("mode"), ResponseMode.BALANCED),
                 voiceLocale = settings.str("voiceLocale") ?: "bn-BD",
                 animations = settings.str("animations") != "false",
+                agentEnabled = settings.str("agentEnabled") == "true",
             ),
         )
     }

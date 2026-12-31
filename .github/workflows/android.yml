@@ -27,6 +27,12 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # Reuse one debug key between runs so that a newer test APK installs over the older one.
+      # It is a throwaway debug key, not a release key; GitHub may evict it, and then it changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: veltara-debug-keystore-v1
       - name: Build and test
         run: ./gradlew --no-daemon :core:test :app:lintDebug :app:assembleDebug 2>&1 | tee build.log
       - name: Report result
@@ -35,6 +41,8 @@ jobs:
           total=$(cat core/build/test-results/test/*.xml | grep -o '<testsuite [^>]*' | grep -o ' tests="[0-9]*"' | grep -o '[0-9]*' | paste -sd+ | bc)
           apk=app/build/outputs/apk/debug/app-debug.apk
           echo "::notice title=Build verified::core unit tests passed: ${total}; APK $(stat -c %s $apk) bytes; sha256 $(sha256sum $apk | cut -d' ' -f1)"
+          signer=$("$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs $apk | grep -m1 'SHA-256' | awk '{print $NF}')
+          echo "::notice title=Signer::${signer}"
       - name: Report errors
         if: failure()
         run: |
@@ -89,3 +97,30 @@ jobs:
           name: veltara-screenshots
           path: android/screenshots/
           if-no-files-found: ignore
+
+  # A direct .apk download that works on a phone, published only when both jobs above pass.
+  release:
+    name: Publish test APK
+    needs: [build, emulator]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: veltara-debug-apk
+          path: apk
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
+          tag="test-v${version}-${GITHUB_RUN_NUMBER}"
+          mv apk/app-debug.apk "apk/VELTARA-${version}.apk"
+          gh release create "$tag" "apk/VELTARA-${version}.apk" --prerelease --target "$GITHUB_SHA" \
+            --title "VELTARA ${version} (test build)" \
+            --notes "Debug test build, not a release. Built and emulator-tested from ${GITHUB_SHA}. See android/README.md and android/STATUS.md."
+          echo "::notice title=APK download::https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/VELTARA-${version}.apk"

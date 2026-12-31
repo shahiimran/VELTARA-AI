@@ -97,11 +97,11 @@ class ControlOverlay(
         runCatching { manager.removeView(root) }
     }
 
-    fun say(message: String, keep: Boolean = false) {
+    fun say(message: String, keep: Boolean = false, millis: Long = 4_000) {
         handler.removeCallbacks(hideStatus)
         status.text = message
         status.visibility = View.VISIBLE
-        if (!keep && confirm.visibility != View.VISIBLE) handler.postDelayed(hideStatus, 4000)
+        if (!keep && confirm.visibility != View.VISIBLE) handler.postDelayed(hideStatus, millis)
     }
 
     fun clearStatus() = hideStatus.run()

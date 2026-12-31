@@ -50,14 +50,20 @@ fun routineScrolls(): Int? {
     return count
 }
 
-/** Puts a real finger on the floating ■ button. */
-fun touchStopButton() {
-    val bounds = Rect()
+/** Where the visible floating button with this description is, or null. */
+fun overlayButton(description: String): Rect? {
+    var found: Rect? = null
     InstrumentationRegistry.getInstrumentation().runOnMainSync {
-        ControlService.instance!!.windows.mapNotNull { it.root }
-            .flatMap { it.findAccessibilityNodeInfosByText("Stop") }
-            // The status text mentions ■ too, so match the button by its exact description.
-            .first { it.contentDescription?.toString() == "Stop" }.getBoundsInScreen(bounds)
+        ControlService.instance?.windows.orEmpty().mapNotNull { it.root }
+            .flatMap { it.findAccessibilityNodeInfosByText(description) }
+            // Status text can mention the same words, so match the button by its exact description.
+            .firstOrNull { it.contentDescription?.toString() == description && it.isVisibleToUser }
+            ?.let { node -> found = Rect().also(node::getBoundsInScreen) }
     }
-    shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+    return found
 }
+
+fun touch(bounds: Rect) = shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+
+/** Puts a real finger on the floating ■ button. */
+fun touchStopButton() = touch(overlayButton("Stop")!!)
