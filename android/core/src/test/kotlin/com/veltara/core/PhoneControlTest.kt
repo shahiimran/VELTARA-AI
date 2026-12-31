@@ -56,4 +56,43 @@ class PhoneControlTest {
             assertFalse(l, ScreenGuard.needsConfirmation(l))
         }
     }
+
+    @Test fun parsesRepeatUntilStopped() {
+        val reels = PhoneCommand.Repeat("instagram", "Reels")
+        assertEquals(reels, parse("Instagram খুলে Reels scroll করতে থাকো"))
+        assertEquals(reels, parse("instagram khule reels scroll korte thako"))
+        assertEquals(reels, parse("open Instagram and keep scrolling reels"))
+        assertEquals(PhoneCommand.Repeat(section = "Reels"), parse("থামাও বলা পর্যন্ত Reels scroll করো"))
+        assertEquals(PhoneCommand.Repeat("youtube", "Shorts"), parse("YouTube Shorts scroll until I stop"))
+        assertEquals(PhoneCommand.Repeat("ইউটিউব", "Shorts"), parse("ইউটিউব খুলে শর্টস স্ক্রল করতে থাকো"))
+        assertEquals(PhoneCommand.Repeat(), parse("auto scroll"))
+        assertEquals(PhoneCommand.Repeat(), parse("scroll করতে থাকো"))
+        assertEquals(PhoneCommand.Repeat(intervalSeconds = 5, maxMinutes = 3), parse("৫ সেকেন্ড পর পর ৩ মিনিট scroll করতে থাকো"))
+        assertEquals(PhoneCommand.Repeat(intervalSeconds = 3, maxMinutes = 30), parse("every 1 second keep scrolling for 500 minutes"))
+    }
+
+    @Test fun repeatNeedsAClearRequest() {
+        assertEquals(PhoneCommand.Scroll(true), parse("scroll down"))
+        assertEquals(PhoneCommand.Stop, parse("auto scroll বন্ধ করো"))
+        assertEquals(PhoneCommand.Stop, parse("stop auto scroll"))
+        for (t in listOf("don't keep scrolling", "কেন আমি scroll করতে থাকি", "how do I keep scrolling", "আজকে সারাদিন আমি শুধু বসে বসে scroll করতে থাক")) {
+            assertNull(t, parse(t))
+        }
+        assertEquals(PhoneCommand.Type("keep scrolling"), parse("type keep scrolling"))
+    }
+
+    @Test fun routineStopsOnAnythingUnexpected() {
+        fun reason(
+            elapsed: Long = 1_000, front: String? = "a.b", screen: List<ScreenItem> = emptyList(),
+            on: Boolean = true, failures: Int = 0,
+        ) = RoutineGuard.stopReason(elapsed, 10, "a.b", front, screen, on, failures)
+        assertNull(reason())
+        assertNotNull(reason(elapsed = 600_000))
+        assertNotNull(reason(front = "other.app"))
+        assertNotNull(reason(front = null))
+        assertNotNull(reason(on = false))
+        assertNotNull(reason(failures = 3))
+        assertNotNull(reason(screen = listOf(ScreenItem("I'm not a robot"))))
+        assertNotNull(reason(screen = listOf(ScreenItem("", isPassword = true))))
+    }
 }

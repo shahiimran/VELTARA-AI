@@ -7,6 +7,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Path
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -38,6 +42,20 @@ class ControlService : AccessibilityService() {
     private var voice: VoiceController? = null
     private var pending: Pair<PhoneCommand.Tap, String>? = null
 
+    private class Routine(val command: PhoneCommand.Repeat) {
+        val startedAt = SystemClock.elapsedRealtime()
+        var appPackage = ""
+        var attempts = 0
+        var scrolls = 0
+        var failures = 0
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var routine: Routine? = null
+
+    /** Completed swipes of the running routine, or null when nothing is repeating. */
+    val routineScrolls: Int? get() = routine?.scrolls
+
     override fun onServiceConnected() {
         instance = this
         voice = VoiceController(this, onChange = ::showVoiceState, onResult = ::onSpeech)
@@ -55,6 +73,7 @@ class ControlService : AccessibilityService() {
     override fun onInterrupt() = stopEverything()
 
     override fun onDestroy() {
+        endRoutine()
         instance = null
         voice?.cancel()
         voice = null
@@ -77,6 +96,7 @@ class ControlService : AccessibilityService() {
         }
         pending = null
         overlay?.hideConfirm()
+        endRoutine()
         v.start(savedLocale())
     }
 
@@ -108,7 +128,8 @@ class ControlService : AccessibilityService() {
         pending = null
         voice?.cancel()
         overlay?.hideConfirm()
-        overlay?.say("থামানো হলো")
+        val scrolls = endRoutine()
+        overlay?.say(if (scrolls == null) "থামানো হলো" else "থামানো হলো ($scrolls বার scroll হয়েছে)")
     }
 
     private fun confirmPending(yes: Boolean) {
@@ -130,9 +151,10 @@ class ControlService : AccessibilityService() {
     // ---- actions ----
 
     fun run(command: PhoneCommand): ActionResult {
-        // A new command always drops an unanswered confirmation.
+        // A new command always ends a running routine and drops an unanswered confirmation.
         pending = null
         overlay?.hideConfirm()
+        if (command != PhoneCommand.Stop) endRoutine()
         return when (command) {
             PhoneCommand.Back -> global(GLOBAL_ACTION_BACK, "পিছনে গেলাম")
             PhoneCommand.Home -> global(GLOBAL_ACTION_HOME, "Home-এ গেলাম")
@@ -145,7 +167,110 @@ class ControlService : AccessibilityService() {
             is PhoneCommand.Tap -> tap(command, confirmedLabel = null)
             is PhoneCommand.Type -> type(command.text)
             is PhoneCommand.Scroll -> scroll(command.down)
+            is PhoneCommand.Repeat -> startRoutine(command)
         }
+    }
+
+    // ---- repeat until stopped ----
+
+    private fun startRoutine(command: PhoneCommand.Repeat): ActionResult {
+        command.app?.let { name ->
+            val opened = openApp(name)
+            if (opened !is ActionResult.Done) return opened
+        }
+        val started = Routine(command)
+        routine = started
+        later(started, if (command.app == null) 1_000L else 3_000L) { prepare(started) }
+        return ActionResult.Done("Scroll শুরু হচ্ছে, সর্বোচ্চ ${command.maxMinutes} মিনিট। থামাতে ■ চাপুন")
+    }
+
+    private fun later(owner: Routine, millis: Long, step: () -> Unit) {
+        handler.postDelayed({ if (routine === owner) step() }, millis)
+    }
+
+    /** Waits for the app, then opens the asked section, before the first swipe. */
+    private fun prepare(current: Routine) {
+        val front = frontRoot()?.packageName?.toString()
+        // Right after "open app" our own screen or the launcher may still be in front.
+        val arrived = front != null && (current.command.app == null || front == appPackageOpened)
+        if (!arrived) {
+            if (++current.attempts >= 15) finishRoutine("App সামনে আসেনি")
+            else later(current, 1_000) { prepare(current) }
+            return
+        }
+        current.appPackage = front.orEmpty()
+        val section = current.command.section
+        if (section == null) {
+            overlay?.say("Scroll চলছে… থামাতে ■", keep = true)
+            tick(current)
+            return
+        }
+        when (val result = tap(PhoneCommand.Tap(section), confirmedLabel = null)) {
+            is ActionResult.Done -> {
+                current.attempts = 0
+                overlay?.say("$section চলছে… থামাতে ■", keep = true)
+                later(current, current.command.intervalSeconds * 1_000L) { tick(current) }
+            }
+            is ActionResult.Refused -> finishRoutine(result.message)
+            is ActionResult.Confirm -> {
+                pending = null
+                overlay?.hideConfirm()
+                finishRoutine("\"$section\" নিজে থেকে চাপা নিরাপদ নয়")
+            }
+            is ActionResult.Failed ->
+                if (++current.attempts >= 10) finishRoutine(result.message)
+                else later(current, 1_000) { prepare(current) }
+        }
+    }
+
+    private fun tick(current: Routine) {
+        val screen = readScreen()
+        val reason = RoutineGuard.stopReason(
+            elapsedMillis = SystemClock.elapsedRealtime() - current.startedAt,
+            maxMinutes = current.command.maxMinutes,
+            startPackage = current.appPackage,
+            frontPackage = screen?.root?.packageName?.toString(),
+            screen = screen?.let(::itemsOn).orEmpty(),
+            screenOn = getSystemService(PowerManager::class.java).isInteractive,
+            failures = current.failures,
+        )
+        if (reason != null) {
+            finishRoutine(reason)
+            return
+        }
+        val pause = current.command.intervalSeconds * 1_000L
+        val done = object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                if (routine !== current) return
+                current.scrolls++
+                current.failures = 0
+                later(current, pause) { tick(current) }
+            }
+
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                if (routine !== current) return
+                current.failures++
+                later(current, pause) { tick(current) }
+            }
+        }
+        // Left of centre, so the status box on the right is never under the finger.
+        if (!swipe(down = true, xFraction = 0.35f, callback = done)) {
+            current.failures++
+            later(current, pause) { tick(current) }
+        }
+    }
+
+    /** Stops the routine without a message. Returns how many swipes it made, or null if none was running. */
+    private fun endRoutine(): Int? {
+        val scrolls = routine?.scrolls
+        routine = null
+        handler.removeCallbacksAndMessages(null)
+        return scrolls
+    }
+
+    private fun finishRoutine(reason: String) {
+        val scrolls = endRoutine() ?: return
+        overlay?.say("Scroll থামল: $reason ($scrolls বার)")
     }
 
     private fun global(action: Int, done: String): ActionResult =
@@ -155,6 +280,7 @@ class ControlService : AccessibilityService() {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = packageManager.queryIntentActivities(launcher, 0)
         val labels = apps.map { it.loadLabel(packageManager).toString() }
+        appPackageOpened = null
         return when (val match = LabelMatcher.find(labels, name)) {
             LabelMatcher.Match.None -> ActionResult.Failed("\"$name\" নামে app পাইনি")
             LabelMatcher.Match.Ambiguous -> ActionResult.Failed("\"$name\" নামে একাধিক app, পুরো নাম বলুন")
@@ -163,6 +289,7 @@ class ControlService : AccessibilityService() {
                 val intent = Intent(launcher)
                     .setClassName(info.packageName, info.name)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                appPackageOpened = info.packageName
                 runCatching { startActivity(intent) }.fold(
                     { ActionResult.Done("${labels[match.index]} খুলছি") },
                     { ActionResult.Failed("${labels[match.index]} খোলা গেল না") },
@@ -170,6 +297,8 @@ class ControlService : AccessibilityService() {
             }
         }
     }
+
+    private var appPackageOpened: String? = null
 
     private class Screen(val root: AccessibilityNodeInfo, val nodes: List<AccessibilityNodeInfo>)
 
@@ -198,14 +327,15 @@ class ControlService : AccessibilityService() {
     private fun labelsOf(node: AccessibilityNodeInfo) =
         listOfNotNull(node.text?.toString(), node.contentDescription?.toString()).filter { it.isNotBlank() }
 
+    private fun itemsOn(screen: Screen): List<ScreenItem> = screen.nodes.flatMap { node ->
+        if (!node.isVisibleToUser) emptyList()
+        else listOf(ScreenItem("", node.isPassword)) + labelsOf(node).map { ScreenItem(it) }
+    }
+
     /** Returns the screen only if voice actions are allowed on it. */
     private fun guarded(action: (Screen) -> ActionResult): ActionResult {
         val screen = readScreen() ?: return ActionResult.Failed("Screen পড়া যাচ্ছে না")
-        val items = screen.nodes.flatMap { node ->
-            if (!node.isVisibleToUser) emptyList()
-            else listOf(ScreenItem("", node.isPassword)) + labelsOf(node).map { ScreenItem(it) }
-        }
-        val refusal = ScreenGuard.refusal(screen.root.packageName?.toString().orEmpty(), items)
+        val refusal = ScreenGuard.refusal(screen.root.packageName?.toString().orEmpty(), itemsOn(screen))
         return if (refusal != null) ActionResult.Refused(refusal) else action(screen)
     }
 
@@ -250,9 +380,14 @@ class ControlService : AccessibilityService() {
     }
 
     private fun scroll(down: Boolean): ActionResult = guarded {
+        if (swipe(down)) ActionResult.Done(if (down) "নিচে গেলাম" else "উপরে গেলাম")
+        else ActionResult.Failed("Scroll করা গেল না")
+    }
+
+    private fun swipe(down: Boolean, xFraction: Float = 0.5f, callback: GestureResultCallback? = null): Boolean {
         // A swipe in the middle of the screen works in lists, pages and video feeds alike.
         val metrics = resources.displayMetrics
-        val x = metrics.widthPixels / 2f
+        val x = metrics.widthPixels * xFraction
         val low = metrics.heightPixels * 0.72f
         val high = metrics.heightPixels * 0.30f
         val path = Path().apply {
@@ -262,7 +397,6 @@ class ControlService : AccessibilityService() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 300))
             .build()
-        if (dispatchGesture(gesture, null, null)) ActionResult.Done(if (down) "নিচে গেলাম" else "উপরে গেলাম")
-        else ActionResult.Failed("Scroll করা গেল না")
+        return dispatchGesture(gesture, callback, null)
     }
 }

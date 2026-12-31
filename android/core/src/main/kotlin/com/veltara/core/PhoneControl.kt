@@ -1,6 +1,6 @@
 package com.veltara.core
 
-/** One user-requested action on the phone. Each voice command maps to at most one of these. */
+/** One user request. Every command acts once, except [PhoneCommand.Repeat], which is time-bounded. */
 sealed interface PhoneCommand {
     data class OpenApp(val name: String) : PhoneCommand
     data class Tap(val label: String) : PhoneCommand
@@ -10,6 +10,17 @@ sealed interface PhoneCommand {
     data object Home : PhoneCommand
     data object Recents : PhoneCommand
     data object Stop : PhoneCommand
+
+    /**
+     * Keep scrolling until the user stops it or [maxMinutes] pass. [app] is opened first when named,
+     * then [section] (Reels, Shorts) is pressed. It only scrolls: nothing else is ever repeated.
+     */
+    data class Repeat(
+        val app: String? = null,
+        val section: String? = null,
+        val intervalSeconds: Int = 8,
+        val maxMinutes: Int = 10,
+    ) : PhoneCommand
 }
 
 private fun words(text: String) =
@@ -55,6 +66,7 @@ object PhoneCommandParser {
         // Typed text keeps the user's own spelling and punctuation.
         after(clean, typeBefore)?.let { return PhoneCommand.Type(it) }
         before(clean, typeAfter)?.let { return PhoneCommand.Type(it) }
+        RepeatParser.parse(clean)?.let { return it }
         if (spoken.size > 8) return null
         (after(clean, openBefore) ?: before(clean, openAfter))?.let { return PhoneCommand.OpenApp(it) }
         (after(clean, tapBefore) ?: before(clean, tapAfter))?.let { return PhoneCommand.Tap(it) }
@@ -109,6 +121,109 @@ object LabelMatcher {
         val hits = scores.indices.filter { scores[it] == best }
         if (best < 3 && hits.map { normal[it] }.distinct().size > 1) return Match.Ambiguous
         return Match.Found(hits.first())
+    }
+}
+
+/** "Instagram খুলে Reels scroll করতে থাকো" and the like. */
+private object RepeatParser {
+    private val untilStopped = listOf(
+        "থামাও বলা পর্যন্ত", "থামতে বলা পর্যন্ত", "না বলা পর্যন্ত", "না থামানো পর্যন্ত", "থামানো পর্যন্ত", "বলা পর্যন্ত",
+        "thamao bola porjonto", "thamate bola porjonto", "na bola porjonto", "bola porjonto",
+        "until i say stop", "till i say stop", "until i stop", "till i stop", "until stopped",
+    )
+    private val scrollWords = setOf("scroll", "scrolling", "স্ক্রল", "স্ক্রোল")
+    private val keepWords = setOf(
+        "থাকো", "থাক", "থাকুন", "thako", "thak", "thakun", "keep", "auto", "অটো", "continuously", "বারবার", "barbar",
+    )
+    private val stopWords = setOf("stop", "off", "বন্ধ", "bondho", "থামো", "থামাও", "thamo", "thamao")
+    private val notACommand = setOf(
+        "না", "na", "not", "no", "don", "dont", "never", "কেন", "কিভাবে", "কীভাবে", "keno", "kivabe", "how", "why",
+        "click", "tap", "press", "ক্লিক", "চাপো", "chapo",
+    )
+    private val sections = mapOf(
+        "reels" to "Reels", "reel" to "Reels", "রিলস" to "Reels", "রিল" to "Reels",
+        "shorts" to "Shorts", "short" to "Shorts", "শর্টস" to "Shorts", "শর্ট" to "Shorts",
+    )
+    private val filler = setOf(
+        "খুলে", "খুলো", "খোলো", "khule", "kholo", "khulo", "open", "launch", "start", "ওপেন", "চালু", "chalu", "করে", "করো",
+        "করতে", "করুন", "kore", "koro", "korte", "and", "then", "তারপর", "tarpor", "আর", "ar", "ও", "গিয়ে", "giye",
+        "এ", "e", "তে", "te", "in", "on", "the", "my", "app", "অ্যাপ", "নিচে", "niche", "down", "please", "প্লিজ",
+        "আমার", "amar", "জন্য", "দাও", "every", "for", "পর", "por", "পরপর", "porpor", "একবার", "ekbar", "প্রতি", "ধরে", "dhore",
+    )
+    private val numberWords = mapOf(
+        "দুই" to 2, "তিন" to 3, "চার" to 4, "পাঁচ" to 5, "ছয়" to 6, "সাত" to 7, "আট" to 8, "দশ" to 10,
+        "পনেরো" to 15, "বিশ" to 20, "ত্রিশ" to 30,
+    )
+
+    private fun number(word: String): Int? =
+        numberWords[word] ?: if (word.length <= 4 && word.all { it.isDigit() }) word.fold(0) { n, c -> n * 10 + Character.digit(c, 10) } else null
+
+    fun parse(text: String): PhoneCommand? {
+        var spoken = " " + words(text).joinToString(" ") + " "
+        if (spoken.trim().split(' ').size > 16) return null
+        var until = false
+        for (phrase in untilStopped) {
+            val target = " ${words(phrase).joinToString(" ")} "
+            if (target in spoken) {
+                spoken = spoken.replace(target, " ")
+                until = true
+            }
+        }
+        val all = spoken.trim().split(' ').filter { it.isNotEmpty() }
+        if (all.none { it in scrollWords }) return null
+        // "auto scroll বন্ধ করো" must stop, never start.
+        if (all.any { it in stopWords }) return PhoneCommand.Stop
+        if (all.any { it in notACommand } || !(until || all.any { it in keepWords })) return null
+
+        var interval = 8
+        var minutes = 10
+        var section: String? = null
+        val name = ArrayList<String>()
+        var i = 0
+        while (i < all.size) {
+            val word = all[i]
+            val value = number(word)
+            val unit = all.getOrNull(i + 1).orEmpty()
+            when {
+                value != null && (unit.startsWith("সেকেন্ড") || unit.startsWith("sec")) -> {
+                    interval = value.coerceIn(3, 60)
+                    i++
+                }
+                value != null && (unit.startsWith("মিনিট") || unit.startsWith("min")) -> {
+                    minutes = value.coerceIn(1, 30)
+                    i++
+                }
+                word in sections -> section = sections.getValue(word)
+                word !in filler && word !in scrollWords && word !in keepWords -> name += word
+            }
+            i++
+        }
+        // Too many unexplained words means this was ordinary talk.
+        if (name.size > 3) return null
+        return PhoneCommand.Repeat(name.joinToString(" ").ifEmpty { null }, section, interval, minutes)
+    }
+}
+
+/** When a repeating routine must end. Checked before every step. */
+object RoutineGuard {
+    private val humanChecks = Regex("captcha|not a robot|verify (that )?you.{0,3}re human|রোবট নন", RegexOption.IGNORE_CASE)
+
+    fun stopReason(
+        elapsedMillis: Long,
+        maxMinutes: Int,
+        startPackage: String,
+        frontPackage: String?,
+        screen: List<ScreenItem>,
+        screenOn: Boolean,
+        failures: Int,
+    ): String? = when {
+        elapsedMillis >= maxMinutes * 60_000L -> "$maxMinutes মিনিট পূর্ণ হয়েছে"
+        !screenOn -> "Screen বন্ধ হয়েছে"
+        frontPackage == null -> "Screen পড়া যাচ্ছে না"
+        frontPackage != startPackage -> "অন্য screen সামনে এসেছে"
+        failures >= 3 -> "পরপর তিনবার scroll করা যায়নি"
+        screen.any { humanChecks.containsMatchIn(it.text) } -> "মানুষ যাচাইয়ের (CAPTCHA) screen এসেছে"
+        else -> ScreenGuard.refusal(startPackage, screen)
     }
 }
 

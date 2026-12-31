@@ -77,4 +77,14 @@ class ProviderTest {
     @Test fun stepParsingStripsNumbering() {
         assertEquals(listOf("নকশা করো", "Build", "Test"), Prompts.parseSteps("1. নকশা করো\n\n- Build\n৩) Test\n```"))
     }
+
+    @Test fun geminiPresetLeavesRoomForThinking() {
+        val gemini = OpenAiCompatibleProvider(ProviderPreset.GEMINI.baseUrl, "k").body(request)
+        assertTrue(gemini, gemini.contains("\"max_tokens\":4696") && gemini.contains("\"reasoning_effort\":\"low\""))
+        val balanced = OpenAiCompatibleProvider(ProviderPreset.GEMINI.baseUrl, "k").body(request.copy(mode = ResponseMode.BALANCED))
+        assertFalse(balanced.contains("reasoning_effort"))
+        val other = OpenAiCompatibleProvider(ProviderPreset.PHONE_SERVER.baseUrl, "").body(request)
+        assertTrue(other, other.contains("\"max_tokens\":600") && !other.contains("reasoning_effort"))
+        ProviderPreset.entries.forEach { assertEquals(it.baseUrl, Endpoint.validate(it.baseUrl)) }
+    }
 }

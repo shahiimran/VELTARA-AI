@@ -503,10 +503,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             is VoiceCommand.ControlTask -> controlByVoice(command.action)
             // Not a VELTARA screen: opening another app works when phone control is on.
             // Anything else is shown in the voice panel for review.
-            is VoiceCommand.Dictation -> (PhoneCommandParser.parse(text) as? PhoneCommand.OpenApp)?.let { open ->
-                val service = ControlService.instance
-                notice = if (service == null) "অন্য app খুলতে Settings থেকে Phone control চালু করুন"
-                else service.run(open).message
+            is VoiceCommand.Dictation -> {
+                // Inside VELTARA only commands that name another app act; the rest stays dictation.
+                val command = PhoneCommandParser.parse(text)
+                if (command is PhoneCommand.OpenApp || (command is PhoneCommand.Repeat && command.app != null)) {
+                    val service = ControlService.instance
+                    notice = if (service == null) "অন্য app খুলতে Settings থেকে Phone control চালু করুন"
+                    else service.run(command).message
+                }
             }
         }
     }

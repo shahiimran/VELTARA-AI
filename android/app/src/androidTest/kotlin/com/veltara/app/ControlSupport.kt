@@ -1,6 +1,7 @@
 package com.veltara.app
 
 import android.app.UiAutomation
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
@@ -12,7 +13,7 @@ import com.veltara.core.PhoneCommand
 fun automation(): UiAutomation = InstrumentationRegistry.getInstrumentation()
     .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
 
-private fun shell(command: String) {
+fun shell(command: String) {
     ParcelFileDescriptor.AutoCloseInputStream(automation().executeShellCommand(command)).use { it.readBytes() }
 }
 
@@ -40,4 +41,22 @@ fun command(command: PhoneCommand): ActionResult {
     lateinit var result: ActionResult
     InstrumentationRegistry.getInstrumentation().runOnMainSync { result = ControlService.instance!!.run(command) }
     return result
+}
+
+/** Swipes finished by the running routine, or null when none is running. */
+fun routineScrolls(): Int? {
+    var count: Int? = null
+    InstrumentationRegistry.getInstrumentation().runOnMainSync { count = ControlService.instance?.routineScrolls }
+    return count
+}
+
+/** Puts a real finger on the floating ■ button. */
+fun touchStopButton() {
+    val bounds = Rect()
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        ControlService.instance!!.windows.mapNotNull { it.root }
+            .flatMap { it.findAccessibilityNodeInfosByText("■") }
+            .first().getBoundsInScreen(bounds)
+    }
+    shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
 }

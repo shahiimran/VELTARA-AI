@@ -57,6 +57,13 @@ object Prompts {
         .take(10)
 }
 
+/** Ready-made settings the user can fill in and then save; nothing is sent until they do. */
+enum class ProviderPreset(val label: String, val baseUrl: String, val fastModel: String, val balancedModel: String) {
+    GEMINI("Gemini (online)", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite", "gemini-3.8-flash"),
+    /** A server the user runs on the phone, e.g. llama.cpp in Termux. VELTARA has no built-in model. */
+    PHONE_SERVER("ফোনের local server", "http://127.0.0.1:8080/v1", "local", "local"),
+}
+
 /** Base URL rules: HTTPS only, except a server running on the phone itself. */
 object Endpoint {
     fun validate(baseUrl: String): String {
@@ -130,12 +137,20 @@ class OpenAiCompatibleProvider(private val baseUrl: String, private val apiKey: 
         }
     }.buffer(kotlinx.coroutines.channels.Channel.UNLIMITED)
 
-    private fun body(request: ChatRequest): String = obj(
-        "model" to request.model,
-        "stream" to true,
-        "max_tokens" to request.mode.maxTokens,
-        "messages" to request.messages.map { obj("role" to it.role, "content" to it.content) },
-    ).toString()
+    internal fun body(request: ChatRequest): String {
+        val fields = mutableListOf<Pair<String, Any?>>(
+            "model" to request.model,
+            "stream" to true,
+            "max_tokens" to request.mode.maxTokens,
+            "messages" to request.messages.map { obj("role" to it.role, "content" to it.content) },
+        )
+        if (runCatching { URI(baseUrl.trim()).host }.getOrNull() == "generativelanguage.googleapis.com") {
+            // Gemini thinks before answering and thinking uses output tokens, so leave room for the reply.
+            fields[2] = "max_tokens" to request.mode.maxTokens + 4096
+            if (request.mode == ResponseMode.FAST) fields += "reasoning_effort" to "low"
+        }
+        return obj(*fields.toTypedArray()).toString()
+    }
 
     private fun describe(code: Int) = when (code) {
         401, 403 -> "API key গ্রহণ করা হয়নি ($code)"

@@ -41,6 +41,7 @@ fun PhoneControlPanel() {
             }) { Text("App info") }
         }
         Muted("Command: YouTube খোলো · Search এ ক্লিক করো · নিচে যাও · পিছনে যাও · লেখো আমি আসছি · থামো")
+        Muted("বারবার: Instagram খুলে Reels scroll করতে থাকো · ৫ সেকেন্ড পর পর scroll করতে থাকো। থামাতে ■ চাপুন; না চাপলে ১০ মিনিটে নিজে থামে (বললে সর্বোচ্চ ৩০)।")
         Muted("Microphone permission আগে উপরের mic button থেকে একবার দিন।")
     }
 }

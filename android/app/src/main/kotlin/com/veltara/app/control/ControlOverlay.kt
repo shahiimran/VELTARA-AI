@@ -59,7 +59,7 @@ class ControlOverlay(
         addView(confirm)
         addView(handle, LinearLayout.LayoutParams(dp(56), dp(28)))
         addView(mic, LinearLayout.LayoutParams(dp(56), dp(56)))
-        addView(button("■", "Stop", "#F8C779", onStop), LinearLayout.LayoutParams(dp(56), dp(48)))
+        addView(stopButton(onStop), LinearLayout.LayoutParams(dp(56), dp(48)))
         addView(button("✕", "Phone control বন্ধ করুন", "#AAB4C8", onClose), LinearLayout.LayoutParams(dp(56), dp(48)))
     }
     private val params = WindowManager.LayoutParams(
@@ -123,6 +123,14 @@ class ControlOverlay(
     private fun box(color: String) = GradientDrawable().apply {
         setColor(Color.parseColor(color))
         cornerRadius = 14 * density
+    }
+
+    /** Stops as soon as the finger lands: a routine's own swipe would cancel an unfinished tap. */
+    private fun stopButton(onStop: () -> Unit) = button("■", "Stop", "#F8C779", onStop).apply {
+        setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_DOWN) onStop()
+            true // handled here; accessibility clicks still use the click listener
+        }
     }
 
     private fun button(label: String, description: String, color: String, onClick: () -> Unit) = Button(service).apply {
