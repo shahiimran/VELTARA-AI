@@ -55,8 +55,9 @@ fun touchStopButton() {
     val bounds = Rect()
     InstrumentationRegistry.getInstrumentation().runOnMainSync {
         ControlService.instance!!.windows.mapNotNull { it.root }
-            .flatMap { it.findAccessibilityNodeInfosByText("■") }
-            .first().getBoundsInScreen(bounds)
+            .flatMap { it.findAccessibilityNodeInfosByText("Stop") }
+            // The status text mentions ■ too, so match the button by its exact description.
+            .first { it.contentDescription?.toString() == "Stop" }.getBoundsInScreen(bounds)
     }
     shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
 }
